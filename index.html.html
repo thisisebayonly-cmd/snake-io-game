@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SNAKE.IO PRO</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --g:#00ff88;--b:#00cfff;--r:#ff2255;--y:#ffe600;--p:#cc44ff;
+  --dark:#03080d;--dark2:#071520;--panel:rgba(3,15,28,0.93);
+  --border:rgba(0,200,255,0.18);
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);touch-action:none;-webkit-tap-highlight-color:transparent}
+body{font-family:'Exo 2',sans-serif;color:#cceeff}
+#gameCanvas{position:absolute;top:0;left:0;display:block}
+
+/* ── CURSOR DOT ── */
+#cursorDot{position:absolute;pointer-events:none;z-index:99;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid var(--g);box-shadow:0 0 10px var(--g),inset 0 0 4px var(--g);transition:border-color .15s,box-shadow .15s}
+#cursorDot.boosting{border-color:var(--r);box-shadow:0 0 14px var(--r),inset 0 0 6px var(--r)}
+#cursorDot::after{content:'';position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--g);box-shadow:0 0 6px var(--g)}
+#cursorDot.boosting::after{background:var(--r);box-shadow:0 0 8px var(--r)}
+
+/* ── HUD TOP ── */
+#hudTop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 14px;pointer-events:none;z-index:20;background:linear-gradient(to bottom,rgba(0,0,0,.55) 0%,transparent 100%)}
+.hud-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:7px 16px;box-shadow:0 0 16px rgba(0,200,255,.1);min-width:90px}
+.hud-card .lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#4af;opacity:.7;margin-bottom:2px}
+.hud-card .val{font-family:'Orbitron',monospace;font-size:20px;font-weight:700;color:#fff}
+#levelBadge{background:var(--panel);border:1px solid var(--y);border-radius:12px;padding:7px 16px;box-shadow:0 0 16px rgba(255,230,0,.15);text-align:center}
+#levelBadge .lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--y);opacity:.8;margin-bottom:2px}
+#levelBadge .val{font-family:'Orbitron',monospace;font-size:20px;font-weight:900;color:var(--y)}
+
+/* ── HUD ICON BUTTONS ── */
+.hud-icon-btn{
+  position:absolute;top:14px;z-index:25;pointer-events:all;cursor:pointer;
+  background:var(--panel);border:1.5px solid rgba(0,200,255,.3);
+  border-radius:50%;width:38px;height:38px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;transition:all .2s;
+  box-shadow:0 0 12px rgba(0,200,255,.15);
+}
+.hud-icon-btn:hover{border-color:var(--b);box-shadow:0 0 18px var(--b)44;transform:scale(1.1)}
+.hud-icon-btn.muted{border-color:var(--r)55;opacity:.5}
+#musicBtn{left:50%;transform:translateX(-50%) translateX(52px)}
+#musicBtn:hover{transform:translateX(-50%) translateX(52px) scale(1.1)}
+#pauseBtn{left:50%;transform:translateX(-50%) translateX(-52px)}
+#pauseBtn:hover{transform:translateX(-50%) translateX(-52px) scale(1.1)}
+
+/* ── PAUSE SCREEN ── */
+#pauseScreen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;z-index:75;
+  background:rgba(3,8,13,.88);backdrop-filter:blur(10px);
+}
+#pauseScreen.off{display:none}
+.pause-title{font-family:'Orbitron',monospace;font-size:clamp(36px,7vw,64px);font-weight:900;color:var(--b);text-shadow:0 0 30px var(--b);margin-bottom:8px}
+.pause-sub{font-size:12px;letter-spacing:3px;color:#555;text-transform:uppercase;margin-bottom:36px}
+.resume-btn{background:linear-gradient(135deg,var(--b),#007baa);border:none;border-radius:50px;padding:14px 44px;font-family:'Orbitron',monospace;font-size:16px;font-weight:700;color:#000;cursor:pointer;letter-spacing:2px;box-shadow:0 0 28px var(--b)66;transition:transform .15s;margin-bottom:14px}
+.resume-btn:hover{transform:scale(1.06)}
+.pause-menu-btn{background:transparent;border:2px solid #444;border-radius:50px;padding:12px 28px;font-family:'Orbitron',monospace;font-size:13px;font-weight:700;color:#666;cursor:pointer;transition:all .2s}
+.pause-menu-btn:hover{border-color:var(--r);color:var(--r)}
+
+/* ── LEVEL PROGRESS BAR ── */
+#levelBar{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:5px 14px;z-index:20;pointer-events:none}
+#levelBar .lbl2{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#aaa}
+#lvlTrack{width:120px;height:6px;background:#ffffff12;border-radius:3px;overflow:hidden}
+#lvlFill{height:100%;background:linear-gradient(90deg,var(--b),var(--g));width:0%;transition:width .4s;box-shadow:0 0 6px var(--g)}
+#lvlNext{font-size:9px;color:var(--g);font-weight:600;white-space:nowrap}
+
+/* ── LEVEL REQUIREMENT PANEL ── */
+#reqPanel{
+  position:absolute;top:108px;left:50%;transform:translateX(-50%);
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:14px;padding:8px 16px;z-index:20;pointer-events:none;
+  display:flex;gap:14px;align-items:center;
+  box-shadow:0 0 20px rgba(0,0,0,.5);
+  transition:opacity .4s;
+}
+#reqPanel .req-title{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#555;white-space:nowrap}
+.req-item{display:flex;flex-direction:column;align-items:center;gap:2px}
+.req-item .ri-icon{font-size:14px}
+.req-item .ri-label{font-size:8px;color:#666;letter-spacing:1px;text-transform:uppercase}
+.req-item .ri-val{font-family:'Orbitron',monospace;font-size:11px;font-weight:700;color:#aaa}
+.req-item .ri-cur{font-family:'Orbitron',monospace;font-size:9px;color:var(--g)}
+.req-item.done .ri-val{color:var(--g)}
+.req-item.done .ri-icon::after{content:' ✓';font-size:10px;color:var(--g)}
+.req-sep{width:1px;height:30px;background:#ffffff0f}
+
+/* ── BOOST BAR ── */
+#boostWrap{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:7px 16px;z-index:20;pointer-events:none}
+#boostWrap .lbl{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#aaa}
+#bTrack{width:100px;height:7px;background:#ffffff0e;border-radius:4px;overflow:hidden}
+#bFill{height:100%;width:100%;background:linear-gradient(90deg,var(--r),var(--y));border-radius:4px;box-shadow:0 0 8px var(--r)}
+
+/* ── MINIMAP ── */
+#minimap{position:absolute;bottom:16px;right:14px;width:150px;height:150px;border:1.5px solid rgba(0,200,255,.35);border-radius:12px;overflow:hidden;box-shadow:0 0 20px rgba(0,0,0,.7),0 0 14px rgba(0,200,255,.1);z-index:20;background:rgba(3,10,20,.85);pointer-events:none}
+#minimapCanvas{width:100%;height:100%}
+#mapKingTag{position:absolute;top:5px;left:0;right:0;text-align:center;font-family:'Orbitron',monospace;font-size:8px;letter-spacing:2px;color:var(--y);text-shadow:0 0 6px var(--y);pointer-events:none}
+
+/* ── LEADERBOARD ── */
+#leaderboard{position:absolute;top:70px;right:14px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px 12px;width:155px;z-index:20;pointer-events:none;box-shadow:0 0 24px rgba(0,0,0,.6)}
+#leaderboard h3{font-family:'Orbitron',monospace;font-size:8px;letter-spacing:2px;color:var(--y);text-transform:uppercase;margin-bottom:8px;text-align:center}
+.lbr{display:flex;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid #ffffff0a;font-size:11px}
+.lbr:last-child{border-bottom:none}
+.lbr-rank{color:#555;font-size:9px;min-width:14px}
+.lbr-crown{font-size:11px;min-width:14px;text-align:center}
+.lbr-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+.lbr-len{font-family:'Orbitron',monospace;font-size:9px;color:var(--y);min-width:26px;text-align:right}
+.lbr.me .lbr-name{color:var(--g);font-weight:700}
+
+/* ── SCREENS ── */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:80;background:rgba(3,8,13,.97);backdrop-filter:blur(8px)}
+.screen.off{display:none}
+
+/* START */
+.logo{font-family:'Orbitron',monospace;font-weight:900;font-size:clamp(40px,9vw,80px);letter-spacing:5px;color:var(--g);text-shadow:0 0 30px var(--g),0 0 70px var(--g)55;animation:glow 2.4s ease-in-out infinite;margin-bottom:2px}
+.logo-sub{font-size:11px;letter-spacing:5px;color:#4af;text-transform:uppercase;margin-bottom:28px;opacity:.7}
+.form-group{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:14px}
+.form-label{font-size:10px;letter-spacing:2px;color:var(--b);text-transform:uppercase}
+.name-input{background:#071828;border:2px solid var(--b);border-radius:10px;padding:11px 18px;font-family:'Exo 2',sans-serif;font-size:16px;color:#fff;text-align:center;outline:none;width:220px;box-shadow:0 0 12px rgba(0,207,255,.2);transition:border-color .3s,box-shadow .3s}
+.name-input:focus{border-color:var(--g);box-shadow:0 0 18px var(--g)44}
+.skin-grid{display:flex;gap:10px;margin:4px 0 18px}
+.sk{width:38px;height:38px;border-radius:50%;border:3px solid transparent;cursor:pointer;transition:transform .2s,border-color .2s}
+.sk:hover{transform:scale(1.18)}
+.sk.sel{border-color:#fff;box-shadow:0 0 14px #fff9}
+.level-select{display:flex;gap:8px;margin-bottom:16px}
+.lvl-opt{width:50px;height:54px;border-radius:10px;background:rgba(0,200,255,.08);border:2px solid rgba(0,200,255,.2);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;color:#aaa;font-size:9px;gap:2px;padding:2px}
+.lvl-opt .ln{font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:var(--b)}
+.lvl-opt .lreq{font-size:7px;color:#444;letter-spacing:.3px;text-align:center;line-height:1.4;margin-top:2px}
+.lvl-opt:hover{transform:scale(1.06);border-color:var(--b)}
+.lvl-opt.sel{background:rgba(0,207,255,.18);border-color:var(--b);box-shadow:0 0 14px var(--b)44}
+.lvl-opt.sel .ln{color:var(--g)}
+.play-btn{background:linear-gradient(135deg,var(--g),#00aa55);border:none;border-radius:50px;padding:15px 52px;font-family:'Orbitron',monospace;font-size:17px;font-weight:700;color:#000;cursor:pointer;letter-spacing:2px;box-shadow:0 0 30px var(--g)66;transition:transform .15s,box-shadow .15s;margin:14px 0 10px}
+.play-btn:hover{transform:scale(1.06);box-shadow:0 0 50px var(--g)88}
+.play-btn:active{transform:scale(.97)}
+.ctrl-hint{font-size:11px;color:#333;letter-spacing:.5px;text-align:center;line-height:2}
+
+/* LEVEL UP */
+#levelUpOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:70;background:rgba(0,0,0,.75);pointer-events:none;opacity:0;transition:opacity .5s}
+#levelUpOverlay.show{opacity:1}
+.lu-title{font-family:'Orbitron',monospace;font-size:clamp(30px,6vw,56px);font-weight:900;color:var(--y);text-shadow:0 0 40px var(--y);animation:bounce .6s ease-out}
+.lu-sub{font-size:14px;letter-spacing:3px;color:#aaa;text-transform:uppercase;margin-top:8px}
+.lu-reqs{margin-top:18px;display:flex;gap:18px}
+.lu-req-box{background:rgba(0,0,0,.5);border:1px solid var(--y)44;border-radius:10px;padding:10px 18px;text-align:center}
+.lu-req-box .lrb-label{font-size:9px;letter-spacing:1px;color:#888;text-transform:uppercase}
+.lu-req-box .lrb-val{font-family:'Orbitron',monospace;font-size:18px;color:var(--y);margin-top:3px}
+
+/* GAME OVER */
+.over-title{font-family:'Orbitron',monospace;font-size:clamp(30px,6vw,58px);font-weight:900;color:var(--r);text-shadow:0 0 30px var(--r);animation:shake .5s ease-out;margin-bottom:6px}
+.over-msg{font-size:12px;letter-spacing:2px;color:#666;text-transform:uppercase;margin-bottom:28px}
+.stats{display:flex;gap:16px;margin-bottom:30px}
+.sbox{background:var(--dark2);border:1px solid #ffffff14;border-radius:12px;padding:14px 22px;text-align:center}
+.sbox .sl{font-size:9px;letter-spacing:2px;color:#555;text-transform:uppercase;margin-bottom:4px}
+.sbox .sv{font-family:'Orbitron',monospace;font-size:26px;font-weight:700;color:var(--g)}
+.btn-row{display:flex;gap:12px}
+.retry-btn{background:var(--r);border:none;border-radius:50px;padding:13px 38px;font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:#fff;cursor:pointer;letter-spacing:1px;box-shadow:0 0 22px var(--r)55;transition:transform .15s}
+.retry-btn:hover{transform:scale(1.05)}
+.menu-btn{background:transparent;border:2px solid #555;border-radius:50px;padding:13px 28px;font-family:'Orbitron',monospace;font-size:14px;font-weight:700;color:#888;cursor:pointer;transition:all .2s}
+.menu-btn:hover{border-color:var(--b);color:var(--b)}
+
+/* WIN */
+.win-title{font-family:'Orbitron',monospace;font-size:clamp(32px,7vw,64px);font-weight:900;color:var(--y);text-shadow:0 0 40px var(--y),0 0 80px var(--y)55;animation:glow 1.5s infinite}
+
+/* JOYSTICK */
+#joystick{position:absolute;bottom:90px;left:24px;width:110px;height:110px;z-index:30;display:none}
+#jBase{position:absolute;inset:0;border-radius:50%;background:rgba(0,200,255,.06);border:2px solid rgba(0,200,255,.25)}
+#jKnob{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(0,200,255,.3);border:2px solid var(--b);top:33px;left:33px;box-shadow:0 0 14px var(--b)66}
+#boostCircle{position:absolute;bottom:90px;right:24px;width:70px;height:70px;border-radius:50%;background:rgba(255,34,85,.1);border:2px solid var(--r);display:none;align-items:center;justify-content:center;flex-direction:column;gap:2px;z-index:30;cursor:pointer;box-shadow:0 0 16px var(--r)44;-webkit-tap-highlight-color:transparent}
+#boostCircle span{font-family:'Orbitron',monospace;font-size:9px;color:var(--r);font-weight:700;letter-spacing:.5px}
+@media(pointer:coarse){#joystick{display:block}#boostCircle{display:flex}}
+
+@keyframes glow{0%,100%{text-shadow:0 0 30px var(--g),0 0 60px var(--g)44}50%{text-shadow:0 0 50px var(--g),0 0 100px var(--g)66}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes bounce{0%{transform:scale(.4) translateY(-30px);opacity:0}60%{transform:scale(1.15) translateY(0);opacity:1}100%{transform:scale(1) translateY(0)}}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="cursorDot"></div>
+
+<!-- HUD TOP -->
+<div id="hudTop">
+  <div class="hud-card"><div class="lbl">Score</div><div class="val" id="hScore">0</div></div>
+  <div id="levelBadge"><div class="lbl">Level</div><div class="val" id="hLevel">1</div></div>
+  <div class="hud-card" style="text-align:right"><div class="lbl">Length</div><div class="val" id="hLen">5</div></div>
+</div>
+
+<!-- HUD BUTTONS -->
+<div id="pauseBtn" class="hud-icon-btn" title="Pause (P)">⏸</div>
+<div id="musicBtn" class="hud-icon-btn" title="Music (M)">🎵</div>
+
+<!-- PAUSE SCREEN -->
+<div id="pauseScreen" class="off">
+  <div class="pause-title">⏸ PAUSED</div>
+  <div class="pause-sub">Game is paused</div>
+  <button class="resume-btn" id="resumeBtn">▶ RESUME</button>
+  <button class="pause-menu-btn" id="pauseMenuBtn">☰ MAIN MENU</button>
+</div>
+
+<!-- LEVEL PROGRESS BAR -->
+<div id="levelBar">
+  <span class="lbl2">XP</span>
+  <div id="lvlTrack"><div id="lvlFill"></div></div>
+  <span id="lvlNext">→ Lv2</span>
+</div>
+
+<!-- LEVEL REQUIREMENT PANEL -->
+<div id="reqPanel">
+  <span class="req-title">NEXT LVL NEED:</span>
+  <div class="req-sep"></div>
+  <div class="req-item" id="reqXP">
+    <span class="ri-icon">⭐</span>
+    <span class="ri-label">XP</span>
+    <span class="ri-val" id="reqXPVal">200</span>
+    <span class="ri-cur" id="reqXPCur">0 / 200</span>
+  </div>
+  <div class="req-sep"></div>
+  <div class="req-item" id="reqLen">
+    <span class="ri-icon">🐍</span>
+    <span class="ri-label">Length</span>
+    <span class="ri-val" id="reqLenVal">25</span>
+    <span class="ri-cur" id="reqLenCur">5 / 25</span>
+  </div>
+  <div class="req-sep"></div>
+  <div class="req-item" id="reqKill">
+    <span class="ri-icon">💀</span>
+    <span class="ri-label">Kills</span>
+    <span class="ri-val" id="reqKillVal">2</span>
+    <span class="ri-cur" id="reqKillCur">0 / 2</span>
+  </div>
+</div>
+
+<!-- LEADERBOARD -->
+<div id="leaderboard"><h3>👑 Rankings</h3><div id="lbRows"></div></div>
+
+<!-- BOOST BAR -->
+<div id="boostWrap">
+  <span class="lbl">⚡</span>
+  <div id="bTrack"><div id="bFill"></div></div>
+  <span class="lbl" style="font-size:8px;color:var(--r)">BOOST</span>
+</div>
+
+<!-- MINIMAP -->
+<div id="minimap">
+  <canvas id="minimapCanvas" width="150" height="150"></canvas>
+  <div id="mapKingTag">👑 MAP</div>
+</div>
+
+<!-- JOYSTICK -->
+<div id="joystick"><div id="jBase"></div><div id="jKnob"></div></div>
+<div id="boostCircle"><span>⚡</span><span>BOOST</span></div>
+
+<!-- LEVEL UP -->
+<div id="levelUpOverlay">
+  <div class="lu-title" id="luTitle">LEVEL UP!</div>
+  <div class="lu-sub" id="luSub">Level 2 Unlocked!</div>
+  <div class="lu-reqs" id="luReqs"></div>
+</div>
+
+<!-- START SCREEN -->
+<div class="screen" id="startScreen">
+  <div class="logo">SNAKE.IO</div>
+  <div class="logo-sub">Worm Battle Arena — Pro Edition</div>
+  <div class="form-group">
+    <div class="form-label">Your Name</div>
+    <input class="name-input" id="nameIn" type="text" maxlength="12" placeholder="Enter name…" value="Player">
+  </div>
+  <div class="form-label" style="margin-bottom:8px">Choose Skin</div>
+  <div class="skin-grid" id="skinGrid"></div>
+  <div class="form-label" style="margin-bottom:8px">Starting Level</div>
+  <div class="level-select" id="lvlSelect"></div>
+  <button class="play-btn" id="startBtn">▶ PLAY NOW</button>
+  <div class="ctrl-hint">Mouse / Touch — steer &nbsp;•&nbsp; Space / Boost — speed up<br>Eat food to grow &nbsp;•&nbsp; Avoid snake bodies</div>
+</div>
+
+<!-- GAME OVER -->
+<div class="screen off" id="overScreen">
+  <div class="over-title">GAME OVER</div>
+  <div class="over-msg" id="overMsg">You were eaten!</div>
+  <div class="stats">
+    <div class="sbox"><div class="sl">Score</div><div class="sv" id="oScore">0</div></div>
+    <div class="sbox"><div class="sl">Length</div><div class="sv" id="oLen">0</div></div>
+    <div class="sbox"><div class="sl">Kills</div><div class="sv" id="oKills">0</div></div>
+    <div class="sbox"><div class="sl">Level</div><div class="sv" id="oLevel">1</div></div>
+  </div>
+  <div class="btn-row">
+    <button class="retry-btn" id="retryBtn">↺ RETRY</button>
+    <button class="menu-btn" id="menuBtn">☰ MENU</button>
+  </div>
+</div>
+
+<!-- WIN -->
+<div class="screen off" id="winScreen">
+  <div class="win-title">YOU WIN! 🏆</div>
+  <div class="over-msg" style="margin-top:10px;color:var(--y)">All 5 Levels Completed!</div>
+  <div class="stats" style="margin-top:20px">
+    <div class="sbox"><div class="sl">Total Score</div><div class="sv" id="wScore">0</div></div>
+    <div class="sbox"><div class="sl">Total Kills</div><div class="sv" id="wKills">0</div></div>
+  </div>
+  <div class="btn-row" style="margin-top:10px">
+    <button class="retry-btn" style="background:var(--y);color:#000" id="winMenuBtn">☰ MENU</button>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+//  SNAKE.IO PRO — Full Game Engine
+// ════════════════════════════════════════
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const mmCanvas = document.getElementById('minimapCanvas');
+const mmCtx = mmCanvas.getContext('2d');
+const dot = document.getElementById('cursorDot');
+
+// ── LEVELS CONFIG ──
+// Each level has: xp needed, min length needed, min kills needed
+const LEVELS = [
+  { n:1, world:2000, bots:12, foodCount:400, botsBoost:false, label:'Rookie',    color:'#00ff88', reqXP:200,  reqLen:25,  reqKills:2  },
+  { n:2, world:2600, bots:16, foodCount:520, botsBoost:false, label:'Hunter',    color:'#00cfff', reqXP:500,  reqLen:45,  reqKills:5  },
+  { n:3, world:3200, bots:20, foodCount:640, botsBoost:true,  label:'Warrior',   color:'#ff8800', reqXP:900,  reqLen:70,  reqKills:10 },
+  { n:4, world:3800, bots:24, foodCount:760, botsBoost:true,  label:'Champion',  color:'#ff2255', reqXP:1400, reqLen:100, reqKills:18 },
+  { n:5, world:4500, bots:28, foodCount:900, botsBoost:true,  label:'Legendary', color:'#cc44ff', reqXP:2200, reqLen:140, reqKills:28 },
+];
+
+const SKINS = [
+  {h:'#00ff88',b:'#00bb66',n:'Emerald'},{h:'#00cfff',b:'#0099cc',n:'Ocean'},
+  {h:'#ff2255',b:'#cc0044',n:'Crimson'},{h:'#ffe600',b:'#ccb800',n:'Gold'},
+  {h:'#ff8800',b:'#cc6600',n:'Blaze'}, {h:'#cc44ff',b:'#9922cc',n:'Neon'},
+  {h:'#ff44aa',b:'#cc2277',n:'Pink'},  {h:'#44ffdd',b:'#22ccaa',n:'Mint'},
+];
+
+// Build skin buttons
+const skinGrid = document.getElementById('skinGrid');
+let selSkin = 0;
+SKINS.forEach((s,i) => {
+  const b = document.createElement('div');
+  b.className = 'sk' + (i===0 ? ' sel' : '');
+  b.style.background = s.h;
+  b.style.boxShadow = `0 0 12px ${s.h}99`;
+  b.onclick = () => { document.querySelectorAll('.sk').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); selSkin=i; };
+  skinGrid.appendChild(b);
+});
+
+// Build level selector with requirements shown
+const lvlSelect = document.getElementById('lvlSelect');
+let selStartLevel = 0;
+LEVELS.forEach((lv,i) => {
+  const b = document.createElement('div');
+  b.className = 'lvl-opt' + (i===0 ? ' sel' : '');
+  b.innerHTML = `<span class="ln">${lv.n}</span><span>${lv.label}</span><span class="lreq">XP:${lv.reqXP}<br>Len:${lv.reqLen}</span>`;
+  b.onclick = () => { document.querySelectorAll('.lvl-opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); selStartLevel=i; };
+  lvlSelect.appendChild(b);
+});
+
+// ══════════════════════════════════
+//  🎵 MUSIC ENGINE (Web Audio API)
+// ══════════════════════════════════
+let audioCtx = null, musicMuted = false, musicRunning = false;
+let masterGain, osc1, osc2, bassOsc, beatInterval;
+
+const NOTES = {
+  C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,B4:493.88,
+  C5:523.25,D5:587.33,E5:659.25,G5:783.99,A5:880.00,
+  C3:130.81,G3:196.00,F3:174.61,A3:220.00,E3:164.81
+};
+
+// Melody patterns per level (chiptune style)
+const MELODIES = [
+  // Lv1 — happy upbeat
+  [NOTES.C4,NOTES.E4,NOTES.G4,NOTES.E4,NOTES.F4,NOTES.A4,NOTES.G4,NOTES.E4,
+   NOTES.D4,NOTES.F4,NOTES.A4,NOTES.F4,NOTES.G4,NOTES.B4,NOTES.G4,NOTES.E4],
+  // Lv2 — slightly faster
+  [NOTES.C5,NOTES.G4,NOTES.A4,NOTES.G4,NOTES.F4,NOTES.E4,NOTES.D4,NOTES.C4,
+   NOTES.E4,NOTES.G4,NOTES.C5,NOTES.B4,NOTES.A4,NOTES.G4,NOTES.F4,NOTES.E4],
+  // Lv3 — intense
+  [NOTES.G4,NOTES.A4,NOTES.B4,NOTES.A4,NOTES.G4,NOTES.F4,NOTES.E4,NOTES.D4,
+   NOTES.C5,NOTES.B4,NOTES.A4,NOTES.G4,NOTES.F4,NOTES.G4,NOTES.A4,NOTES.B4],
+  // Lv4 — darker
+  [NOTES.A4,NOTES.G4,NOTES.F4,NOTES.E4,NOTES.D4,NOTES.E4,NOTES.F4,NOTES.G4,
+   NOTES.A4,NOTES.B4,NOTES.C5,NOTES.B4,NOTES.A4,NOTES.G4,NOTES.F4,NOTES.E4],
+  // Lv5 — epic
+  [NOTES.C5,NOTES.B4,NOTES.G4,NOTES.A4,NOTES.B4,NOTES.C5,NOTES.D5,NOTES.E5,
+   NOTES.G5,NOTES.E5,NOTES.D5,NOTES.C5,NOTES.B4,NOTES.A4,NOTES.G4,NOTES.E4],
+];
+
+const BASS_LINES = [
+  [NOTES.C3,NOTES.C3,NOTES.G3,NOTES.G3,NOTES.F3,NOTES.F3,NOTES.G3,NOTES.G3],
+  [NOTES.A3,NOTES.A3,NOTES.F3,NOTES.F3,NOTES.C3,NOTES.C3,NOTES.G3,NOTES.G3],
+  [NOTES.G3,NOTES.G3,NOTES.A3,NOTES.A3,NOTES.F3,NOTES.F3,NOTES.E3,NOTES.E3],
+  [NOTES.A3,NOTES.G3,NOTES.F3,NOTES.E3,NOTES.A3,NOTES.G3,NOTES.F3,NOTES.E3],
+  [NOTES.C3,NOTES.E3,NOTES.G3,NOTES.C3,NOTES.F3,NOTES.A3,NOTES.G3,NOTES.E3],
+];
+
+let melodyIdx = 0, bassIdx = 0;
+let melodyStep = 0, bassStep = 0;
+const BPM_BASE = 160;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.18;
+  masterGain.connect(audioCtx.destination);
+}
+
+function playNote(freq, type, gainVal, duration, delay=0) {
+  if (!audioCtx || musicMuted) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, audioCtx.currentTime + delay);
+  g.gain.linearRampToValueAtTime(gainVal, audioCtx.currentTime + delay + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(audioCtx.currentTime + delay);
+  osc.stop(audioCtx.currentTime + delay + duration + 0.05);
+}
+
+function playBeat(type, freq, gainVal, duration) {
+  if (!audioCtx || musicMuted) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.3, audioCtx.currentTime + duration);
+  g.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + duration + 0.01);
+}
+
+let tickCount = 0;
+function musicTick() {
+  if (musicMuted || !audioCtx) return;
+  const lvMelody = MELODIES[Math.min(curLevel, MELODIES.length-1)];
+  const lvBass = BASS_LINES[Math.min(curLevel, BASS_LINES.length-1)];
+  const spd = BPM_BASE + curLevel * 12; // faster at higher levels
+  const beat = 60 / spd;
+
+  // Melody (square wave — chiptune)
+  const mNote = lvMelody[melodyStep % lvMelody.length];
+  playNote(mNote, 'square', 0.4, beat * 0.7);
+
+  // Bass (sawtooth every 2 beats)
+  if (tickCount % 2 === 0) {
+    const bNote = lvBass[bassStep % lvBass.length];
+    if (bNote) playNote(bNote, 'sawtooth', 0.5, beat * 1.5);
+    bassStep++;
+  }
+
+  // Kick (low thump every 4 beats)
+  if (tickCount % 4 === 0) playBeat('sine', 80, 0.6, 0.15);
+  // Hi-hat (every beat)
+  playBeat('square', 800 + Math.random()*200, 0.06, 0.04);
+  // Snare (every 2 beats offset)
+  if (tickCount % 4 === 2) playBeat('sawtooth', 180, 0.18, 0.1);
+
+  melodyStep++;
+  tickCount++;
+  beatInterval = setTimeout(musicTick, (60000 / spd));
+}
+
+function startMusic() {
+  if (musicRunning) return;
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicRunning = true;
+  melodyStep = 0; bassStep = 0; tickCount = 0;
+  musicTick();
+}
+function stopMusic() {
+  clearTimeout(beatInterval);
+  musicRunning = false;
+}
+function setMusicLevel(lv) {
+  melodyIdx = lv; bassIdx = lv; // will pick up on next tick
+}
+
+// Music toggle button
+const musicBtn = document.getElementById('musicBtn');
+musicBtn.addEventListener('click', () => {
+  musicMuted = !musicMuted;
+  musicBtn.textContent = musicMuted ? '🔇' : '🎵';
+  musicBtn.classList.toggle('muted', musicMuted);
+  if (!musicMuted && !musicRunning) startMusic();
+});
+
+// ══════════════════════════════════
+//  GAME STATE
+// ══════════════════════════════════
+let player, bots, foods, particles;
+let score=0, kills=0, curLevel=0, xp=0;
+let boostE=100, boosting=false;
+let running=false, animId=null;
+let mouse={x:0,y:0};
+let joyDir={x:0,y:0}, usingJoy=false;
+
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight}
+window.addEventListener('resize',resize);resize();
+
+const d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+function rndColor(){return['#ff2255','#00cfff','#ffe600','#ff8800','#cc44ff','#00ff88','#ff44aa','#44ffdd'][Math.floor(Math.random()*8)]}
+
+function spawnFood(n=1){
+  const {world}=LEVELS[curLevel];
+  for(let i=0;i<n;i++) foods.push({x:Math.random()*world,y:Math.random()*world,r:4+Math.random()*4,color:rndColor(),value:1,pulse:Math.random()*Math.PI*2});
+}
+
+function mkSnake(x,y,len,skin,name,isP){
+  const segs=[];
+  for(let i=0;i<len;i++) segs.push({x:x-i*16,y});
+  return{segs,name,skin,isP,angle:0,tAngle:0,alive:true,score:0,kills:0,bTimer:0};
+}
+
+function initGame(){
+  const lv=LEVELS[curLevel];
+  score=0;kills=0;xp=0;boostE=100;boosting=false;
+  foods=[];particles=[];
+  const skin=SKINS[selSkin];
+  const nm=document.getElementById('nameIn').value.trim()||'Player';
+  player=mkSnake(lv.world/2,lv.world/2,12,skin,nm,true);
+  bots=[];
+  const names=['Ayesha','Hamza','Zoya','Bilal','Sara','Omar','Noor','Hassan','Aisha','Raza',
+               'Maria','Tariq','Layla','Imran','Sana','Ali','Hina','Usman','Fatima','Farhan',
+               'Mehak','Kamran','Saba','Junaid','Rubab','Talha','Amna','Danyal','Ifra','Murad'];
+  for(let i=0;i<lv.bots;i++){
+    const bSkin=SKINS[Math.floor(Math.random()*SKINS.length)];
+    bots.push(mkSnake(Math.random()*lv.world,Math.random()*lv.world,10+Math.floor(Math.random()*35),bSkin,names[i]||`Bot${i}`,false));
+  }
+  spawnFood(lv.foodCount);
+  updateReqPanel();
+}
+
+function spawnParts(x,y,color,n=14){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=1.5+Math.random()*3;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:3+Math.random()*4,color,alpha:1});
+  }
+}
+
+function cam(){
+  if(!player||!player.alive) return{x:LEVELS[curLevel].world/2-canvas.width/2,y:LEVELS[curLevel].world/2-canvas.height/2};
+  return{x:player.segs[0].x-canvas.width/2,y:player.segs[0].y-canvas.height/2};
+}
+
+// ── REQUIREMENT PANEL ──
+function updateReqPanel(){
+  const lv=LEVELS[curLevel];
+  const pLen = player && player.alive ? player.segs.length : 0;
+  const xpDone = xp >= lv.reqXP;
+  const lenDone = pLen >= lv.reqLen;
+  const killDone = kills >= lv.reqKills;
+
+  document.getElementById('reqXPVal').textContent = lv.reqXP;
+  document.getElementById('reqXPCur').textContent = `${Math.min(xp,lv.reqXP)} / ${lv.reqXP}`;
+  document.getElementById('reqLenVal').textContent = lv.reqLen;
+  document.getElementById('reqLenCur').textContent = `${Math.min(pLen,lv.reqLen)} / ${lv.reqLen}`;
+  document.getElementById('reqKillVal').textContent = lv.reqKills;
+  document.getElementById('reqKillCur').textContent = `${Math.min(kills,lv.reqKills)} / ${lv.reqKills}`;
+
+  document.getElementById('reqXP').classList.toggle('done', xpDone);
+  document.getElementById('reqLen').classList.toggle('done', lenDone);
+  document.getElementById('reqKill').classList.toggle('done', killDone);
+
+  // Hide panel on last level
+  document.getElementById('reqPanel').style.opacity = curLevel >= 4 ? '0' : '1';
+  return xpDone && lenDone && killDone;
+}
+
+// ── DRAW WORLD ──
+function drawWorld(cm){
+  ctx.fillStyle='#04090f';ctx.fillRect(0,0,canvas.width,canvas.height);
+  const gs=90;
+  ctx.strokeStyle='rgba(0,180,255,0.04)';ctx.lineWidth=1;
+  for(let x=-(cm.x%gs);x<canvas.width;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+  for(let y=-(cm.y%gs);y<canvas.height;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+  const lv=LEVELS[curLevel];
+  ctx.save();ctx.shadowColor=lv.color;ctx.shadowBlur=18;
+  ctx.strokeStyle=lv.color+'88';ctx.lineWidth=5;
+  ctx.strokeRect(-cm.x,-cm.y,lv.world,lv.world);ctx.restore();
+}
+
+function drawFoods(cm){
+  foods.forEach(f=>{
+    f.pulse+=0.06;
+    const sx=f.x-cm.x,sy=f.y-cm.y;
+    if(sx<-20||sx>canvas.width+20||sy<-20||sy>canvas.height+20) return;
+    const pr=f.r+Math.sin(f.pulse)*1.8;
+    ctx.save();ctx.shadowColor=f.color;ctx.shadowBlur=12;
+    ctx.fillStyle=f.color;ctx.beginPath();ctx.arc(sx,sy,pr,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#ffffffaa';ctx.beginPath();ctx.arc(sx-pr*.28,sy-pr*.28,pr*.32,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawSnake(sn,cm,isKing){
+  if(!sn.alive||!sn.segs.length) return;
+  const segs=sn.segs;const HR=isKing?16:13,SR=isKing?12:9;
+  for(let i=segs.length-1;i>=0;i--){
+    const s=segs[i];const sx=s.x-cm.x,sy=s.y-cm.y;
+    if(sx<-40||sx>canvas.width+40||sy<-40||sy>canvas.height+40) continue;
+    const t=i/segs.length,r=i===0?HR:SR*(0.7+0.3*(1-t));
+    ctx.save();
+    if(i===0){ctx.shadowColor=sn.skin.h;ctx.shadowBlur=sn.isP?22:14}
+    ctx.fillStyle=i===0?sn.skin.h:(i%5<2?sn.skin.b:sn.skin.h+'cc');
+    ctx.beginPath();ctx.arc(sx,sy,r,0,Math.PI*2);ctx.fill();
+    if(i===0){
+      [-0.55,0.55].forEach(off=>{
+        const ex=sx+Math.cos(sn.angle+off)*HR*.44,ey=sy+Math.sin(sn.angle+off)*HR*.44,er=HR*.22;
+        ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ex,ey,er,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#111';ctx.beginPath();ctx.arc(ex+Math.cos(sn.angle)*er*.45,ey+Math.sin(sn.angle)*er*.45,er*.5,0,Math.PI*2);ctx.fill();
+      });
+      ctx.shadowBlur=0;
+      if(isKing){ctx.font='bold 14px serif';ctx.textAlign='center';ctx.fillStyle=sn.isP?'#ffe600':'#ffcc00';ctx.fillText('👑',sx,sy-HR-18)}
+      ctx.font=`bold ${sn.isP?13:10}px 'Exo 2',sans-serif`;
+      ctx.fillStyle=sn.isP?'#00ff88':'#eee';ctx.textAlign='center';
+      ctx.fillText(sn.name,sx,sy-HR-6);
+      ctx.fillStyle=sn.isP?'#00ff8866':'#ffffff33';ctx.font=`${sn.isP?10:8}px 'Exo 2',sans-serif`;
+      ctx.fillText(sn.segs.length,sx,sy-HR+6);
+    }
+    ctx.restore();
+  }
+}
+
+function drawMinimap(){
+  const lv=LEVELS[curLevel];const mm=150,sc=mm/lv.world;
+  mmCtx.clearRect(0,0,mm,mm);mmCtx.fillStyle='rgba(3,10,20,.9)';mmCtx.fillRect(0,0,mm,mm);
+  mmCtx.strokeStyle='rgba(0,180,255,.06)';mmCtx.lineWidth=.5;
+  for(let x=0;x<mm;x+=mm/10){mmCtx.beginPath();mmCtx.moveTo(x,0);mmCtx.lineTo(x,mm);mmCtx.stroke()}
+  for(let y=0;y<mm;y+=mm/10){mmCtx.beginPath();mmCtx.moveTo(0,y);mmCtx.lineTo(mm,y);mmCtx.stroke()}
+  mmCtx.strokeStyle=lv.color+'88';mmCtx.lineWidth=1.5;mmCtx.strokeRect(1,1,mm-2,mm-2);
+  // foods
+  mmCtx.fillStyle='rgba(255,255,255,0.2)';
+  foods.forEach(f=>{mmCtx.beginPath();mmCtx.arc(f.x*sc,f.y*sc,.9,0,Math.PI*2);mmCtx.fill()});
+  // find king
+  let kingSnake=null,kingLen=0;
+  [player,...bots].forEach(s=>{if(s.alive&&s.segs.length>kingLen){kingLen=s.segs.length;kingSnake=s}});
+  bots.forEach(b=>{
+    if(!b.alive) return;const h=b.segs[0];const isK=(b===kingSnake);
+    mmCtx.save();mmCtx.fillStyle=b.skin.h;mmCtx.shadowColor=b.skin.h;mmCtx.shadowBlur=isK?8:3;
+    mmCtx.beginPath();mmCtx.arc(h.x*sc,h.y*sc,isK?5:2,0,Math.PI*2);mmCtx.fill();
+    if(isK){mmCtx.font='8px serif';mmCtx.textAlign='center';mmCtx.fillText('👑',h.x*sc,h.y*sc-7)}
+    mmCtx.restore();
+  });
+  if(player&&player.alive){
+    const ph=player.segs[0];const isK=(player===kingSnake);
+    mmCtx.save();mmCtx.fillStyle='#00ff88';mmCtx.shadowColor='#00ff88';mmCtx.shadowBlur=12;
+    mmCtx.beginPath();mmCtx.arc(ph.x*sc,ph.y*sc,isK?6:4,0,Math.PI*2);mmCtx.fill();
+    if(isK){mmCtx.font='9px serif';mmCtx.textAlign='center';mmCtx.fillText('👑',ph.x*sc,ph.y*sc-8)}
+    mmCtx.restore();
+    mmCtx.strokeStyle='rgba(0,255,136,.4)';mmCtx.lineWidth=.8;
+    mmCtx.strokeRect((ph.x-canvas.width/2)*sc,(ph.y-canvas.height/2)*sc,canvas.width*sc,canvas.height*sc);
+  }
+}
+
+function drawParts(cm){
+  particles.forEach(p=>{
+    ctx.save();ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=7;
+    ctx.beginPath();ctx.arc(p.x-cm.x,p.y-cm.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  });
+}
+
+function moveSnake(sn,isP){
+  if(!sn.alive) return;const lv=LEVELS[curLevel];
+  if(isP){
+    const cm=cam();let tx=mouse.x+cm.x,ty=mouse.y+cm.y;
+    if(usingJoy&&(joyDir.x!==0||joyDir.y!==0)){tx=sn.segs[0].x+joyDir.x*100;ty=sn.segs[0].y+joyDir.y*100}
+    sn.tAngle=Math.atan2(ty-sn.segs[0].y,tx-sn.segs[0].x);
+  } else {
+    sn.bTimer--;
+    if(sn.bTimer<=0){
+      sn.bTimer=20+Math.floor(Math.random()*35);const h=sn.segs[0];
+      let best=Infinity,bf=null;
+      foods.forEach(f=>{const d=d2(h,f);if(d<best){best=d;bf=f}});
+      if(bf) sn.tAngle=Math.atan2(bf.y-h.y,bf.x-h.x)+(Math.random()-.5)*.7;
+      const mg=200;
+      if(h.x<mg)sn.tAngle=0;if(h.x>lv.world-mg)sn.tAngle=Math.PI;
+      if(h.y<mg)sn.tAngle=Math.PI/2;if(h.y>lv.world-mg)sn.tAngle=-Math.PI/2;
+    }
+  }
+  let diff=sn.tAngle-sn.angle;
+  while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+  sn.angle+=diff*(isP?.15:.07);
+  let spd=2.8;
+  if(isP&&boosting&&boostE>0)spd=5.2;
+  if(!isP&&lv.botsBoost&&Math.random()<.01)spd=4.5;
+  sn.segs.unshift({x:sn.segs[0].x+Math.cos(sn.angle)*spd,y:sn.segs[0].y+Math.sin(sn.angle)*spd});
+  sn.segs.pop();
+}
+
+function eatFoods(sn){
+  const h=sn.segs[0];
+  for(let i=foods.length-1;i>=0;i--){
+    const f=foods[i];
+    if(d2(h,f)<(13+f.r)*(13+f.r)*.85){
+      foods.splice(i,1);const tail=sn.segs[sn.segs.length-1];sn.segs.push({x:tail.x,y:tail.y});
+      if(sn.isP){score+=f.value;xp+=f.value;spawnParts(h.x,h.y,f.color,4)}
+      sn.score+=f.value;spawnFood(1);
+    }
+  }
+}
+
+function checkCollisions(){
+  if(!player||!player.alive) return;
+  const pH=player.segs[0],lv=LEVELS[curLevel];
+  if(pH.x<0||pH.x>lv.world||pH.y<0||pH.y>lv.world){killSnake(player,'Hit the border!');return}
+  for(const bot of bots){
+    if(!bot.alive) continue;
+    for(let j=3;j<bot.segs.length;j++){if(d2(pH,bot.segs[j])<(13+9)*(13+9)*.65){killSnake(player,`Eaten by ${bot.name}!`);return}}
+    const bH=bot.segs[0];
+    for(let j=3;j<player.segs.length;j++){if(d2(bH,player.segs[j])<(13+9)*(13+9)*.65){killBot(bot,player);break}}
+    for(const b2 of bots){
+      if(bot===b2||!b2.alive) continue;
+      for(let j=4;j<b2.segs.length;j++){if(d2(bH,b2.segs[j])<(13+9)*(13+9)*.5){killBot(bot,b2);break}}
+    }
+  }
+}
+
+function playDeathSound(isPlayer){
+  if(!audioCtx||musicMuted) return;
+  const now=audioCtx.currentTime;
+  // 1) Low boom
+  const boom=audioCtx.createOscillator(),boomG=audioCtx.createGain();
+  boom.type='sine';
+  boom.frequency.setValueAtTime(120,now);
+  boom.frequency.exponentialRampToValueAtTime(20,now+0.35);
+  boomG.gain.setValueAtTime(isPlayer?0.9:0.55,now);
+  boomG.gain.exponentialRampToValueAtTime(0.001,now+0.35);
+  boom.connect(boomG);boomG.connect(masterGain);
+  boom.start();boom.stop(now+0.36);
+  // 2) Noise burst
+  const buf=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*0.15),audioCtx.sampleRate);
+  const dat=buf.getChannelData(0);for(let i=0;i<dat.length;i++)dat[i]=Math.random()*2-1;
+  const ns=audioCtx.createBufferSource(),nsG=audioCtx.createGain(),nsF=audioCtx.createBiquadFilter();
+  nsF.type='bandpass';nsF.frequency.value=400;nsF.Q.value=0.8;
+  ns.buffer=buf;
+  nsG.gain.setValueAtTime(isPlayer?0.55:0.3,now);
+  nsG.gain.exponentialRampToValueAtTime(0.001,now+0.15);
+  ns.connect(nsF);nsF.connect(nsG);nsG.connect(masterGain);
+  ns.start();ns.stop(now+0.16);
+  // 3) Descending squeal
+  const sq=audioCtx.createOscillator(),sqG=audioCtx.createGain();
+  sq.type='sawtooth';
+  sq.frequency.setValueAtTime(isPlayer?580:380,now+0.05);
+  sq.frequency.exponentialRampToValueAtTime(55,now+0.45);
+  sqG.gain.setValueAtTime(isPlayer?0.32:0.18,now+0.05);
+  sqG.gain.exponentialRampToValueAtTime(0.001,now+0.45);
+  sq.connect(sqG);sqG.connect(masterGain);
+  sq.start(now+0.05);sq.stop(now+0.46);
+  // 4) Kill confirm bling (for bot deaths)
+  if(!isPlayer){
+    const bl=audioCtx.createOscillator(),blG=audioCtx.createGain();
+    bl.type='square';
+    bl.frequency.setValueAtTime(880,now);
+    bl.frequency.setValueAtTime(1320,now+0.07);
+    blG.gain.setValueAtTime(0.15,now);
+    blG.gain.exponentialRampToValueAtTime(0.001,now+0.18);
+    bl.connect(blG);blG.connect(masterGain);
+    bl.start();bl.stop(now+0.19);
+  }
+}
+
+function killSnake(sn,msg){
+  sn.alive=false;
+  sn.segs.forEach((s,i)=>{if(i%2===0)foods.push({x:s.x,y:s.y,r:5+Math.random()*4,color:sn.skin.h,value:1,pulse:0})});
+  spawnParts(sn.segs[0].x,sn.segs[0].y,sn.skin.h,30);
+  playDeathSound(true);
+  if(sn.isP) setTimeout(()=>showOver(msg),600);
+}
+function killBot(bot,killer){
+  if(!bot.alive) return;bot.alive=false;
+  bot.segs.forEach((s,i)=>{if(i%2===0)foods.push({x:s.x,y:s.y,r:5+Math.random()*4,color:bot.skin.h,value:1,pulse:0})});
+  spawnParts(bot.segs[0].x,bot.segs[0].y,bot.skin.h,20);
+  playDeathSound(false);
+  if(killer&&killer.isP){kills++;score+=Math.floor(bot.segs.length*2);xp+=Math.floor(bot.segs.length)}
+  setTimeout(()=>respawnBot(bot),3000+Math.random()*4000);
+}
+function respawnBot(bot){
+  if(!running) return;const lv=LEVELS[curLevel];
+  Object.assign(bot,mkSnake(Math.random()*lv.world,Math.random()*lv.world,8,SKINS[Math.floor(Math.random()*SKINS.length)],bot.name,false));
+}
+
+// ── LEVEL UP — requires XP + Length + Kills ──
+function checkLevelUp(){
+  const lv=LEVELS[curLevel];
+  const needed=lv.reqXP;
+  document.getElementById('lvlFill').style.width=Math.min(100,xp/needed*100)+'%';
+  document.getElementById('lvlNext').textContent=curLevel<4?`→ Lv${curLevel+2}`:'MAX!';
+
+  const allDone = updateReqPanel();
+
+  if(allDone && curLevel<4){
+    curLevel++;
+    setMusicLevel(curLevel);
+    levelUpAnim();
+    const nlv=LEVELS[curLevel];
+    for(let i=bots.length;i<nlv.bots;i++){
+      bots.push(mkSnake(Math.random()*nlv.world,Math.random()*nlv.world,10,SKINS[Math.floor(Math.random()*SKINS.length)],`Bot${i}`,false));
+    }
+    spawnFood(nlv.foodCount/4);
+    xp=0;kills=0; // reset only xp/kills tracker — score keeps going
+    document.getElementById('hLevel').textContent=curLevel+1;
+  }
+  if(curLevel===4 && updateReqPanel()) showWin();
+}
+
+function levelUpAnim(){
+  const ov=document.getElementById('levelUpOverlay');
+  const lv=LEVELS[curLevel];
+  document.getElementById('luTitle').textContent=`🎉 LEVEL ${lv.n}!`;
+  document.getElementById('luSub').textContent=`${lv.label} Mode — Bigger World!`;
+  // Show next level requirements in overlay
+  const req=document.getElementById('luReqs');
+  if(curLevel<4){
+    const nxt=LEVELS[curLevel];
+    req.innerHTML=`
+      <div class="lu-req-box"><div class="lrb-label">XP Needed</div><div class="lrb-val">${nxt.reqXP}</div></div>
+      <div class="lu-req-box"><div class="lrb-label">Min Length</div><div class="lrb-val">${nxt.reqLen}</div></div>
+      <div class="lu-req-box"><div class="lrb-label">Min Kills</div><div class="lrb-val">${nxt.reqKills}</div></div>
+    `;
+  } else { req.innerHTML='<div class="lu-req-box"><div class="lrb-label">Final Level!</div><div class="lrb-val">🏆</div></div>'; }
+  ov.classList.add('show');
+  setTimeout(()=>ov.classList.remove('show'),3000);
+}
+
+let lbTick=0;
+function updateLB(){
+  const all=[player,...bots].filter(s=>s&&s.alive).sort((a,b)=>b.segs.length-a.segs.length);
+  const lbRows=document.getElementById('lbRows');lbRows.innerHTML='';
+  all.slice(0,8).forEach((s,i)=>{
+    const row=document.createElement('div');row.className='lbr'+(s.isP?' me':'');
+    const isKing=i===0;
+    row.innerHTML=`<span class="lbr-rank">${isKing?'':i+1}</span><span class="lbr-crown">${isKing?'👑':''}</span><span class="lbr-name" style="color:${s.skin.h}">${s.name}</span><span class="lbr-len">${s.segs.length}</span>`;
+    lbRows.appendChild(row);
+  });
+}
+
+function updateHUD(){
+  document.getElementById('hScore').textContent=score;
+  document.getElementById('hLen').textContent=player&&player.alive?player.segs.length:0;
+  document.getElementById('hLevel').textContent=curLevel+1;
+  document.getElementById('bFill').style.width=boostE+'%';
+  dot.classList.toggle('boosting',boosting);
+  checkLevelUp();
+}
+
+// ── GAME LOOP ──
+function loop(){
+  if(!running || paused) return;
+  if(boosting&&boostE>0)boostE=Math.max(0,boostE-.4);else boostE=Math.min(100,boostE+.13);
+  moveSnake(player,true);eatFoods(player);
+  bots.forEach(b=>{if(!b.alive)return;moveSnake(b,false);eatFoods(b)});
+  checkCollisions();
+  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.alpha-=.025;p.r*=.97;if(p.alpha<=0)particles.splice(i,1)}
+  let kingSnake=null,kingLen=0;
+  [player,...bots].forEach(s=>{if(s&&s.alive&&s.segs.length>kingLen){kingLen=s.segs.length;kingSnake=s}});
+  const cm=cam();
+  drawWorld(cm);drawFoods(cm);drawParts(cm);
+  bots.forEach(b=>drawSnake(b,cm,b===kingSnake));
+  if(player&&player.alive)drawSnake(player,cm,player===kingSnake);
+  drawMinimap();
+  updateHUD();
+  if(++lbTick%30===0)updateLB();
+  animId=requestAnimationFrame(loop);
+}
+
+function showOver(msg){
+  running=false;cancelAnimationFrame(animId);stopMusic();
+  document.getElementById('overMsg').textContent=msg||'You were eaten!';
+  document.getElementById('oScore').textContent=score;
+  document.getElementById('oLen').textContent=player?player.segs.length:0;
+  document.getElementById('oKills').textContent=kills;
+  document.getElementById('oLevel').textContent=curLevel+1;
+  document.getElementById('overScreen').classList.remove('off');
+}
+function showWin(){
+  running=false;cancelAnimationFrame(animId);
+  // victory jingle
+  if(!musicMuted&&audioCtx){
+    const notes=[NOTES.C4,NOTES.E4,NOTES.G4,NOTES.C5,NOTES.G4,NOTES.E4,NOTES.C5];
+    notes.forEach((n,i)=>playNote(n,'square',0.5,0.25,i*0.22));
+  }
+  stopMusic();
+  document.getElementById('wScore').textContent=score;
+  document.getElementById('wKills').textContent=kills;
+  document.getElementById('winScreen').classList.remove('off');
+}
+
+function startGame(){
+  ['startScreen','overScreen','winScreen','pauseScreen'].forEach(id=>document.getElementById(id).classList.add('off'));
+  document.getElementById('pauseBtn').textContent='⏸';
+  paused=false;curLevel=selStartLevel;
+  initGame();running=true;
+  document.getElementById('hLevel').textContent=curLevel+1;
+  setMusicLevel(curLevel);
+  startMusic();
+  requestAnimationFrame(loop);
+}
+function goMenu(){
+  running=false;paused=false;cancelAnimationFrame(animId);stopMusic();
+  ['overScreen','winScreen','pauseScreen'].forEach(id=>document.getElementById(id).classList.add('off'));
+  document.getElementById('startScreen').classList.remove('off');
+}
+
+// ── PAUSE / RESUME ──
+let paused = false;
+function togglePause(){
+  if(!running && !paused) return;
+  paused = !paused;
+  if(paused){
+    cancelAnimationFrame(animId);
+    stopMusic();
+    document.getElementById('pauseScreen').classList.remove('off');
+    document.getElementById('pauseBtn').textContent='▶';
+  } else {
+    document.getElementById('pauseScreen').classList.add('off');
+    document.getElementById('pauseBtn').textContent='⏸';
+    startMusic();
+    animId = requestAnimationFrame(loop);
+  }
+}
+
+// ── CONTROLS ──
+function updateDot(x,y){mouse.x=x;mouse.y=y;dot.style.left=x+'px';dot.style.top=y+'px'}
+canvas.addEventListener('mousemove',e=>{updateDot(e.clientX,e.clientY);usingJoy=false});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();const t=e.touches[0];
+  if(!isJoyTouch(t.identifier)){updateDot(t.clientX,t.clientY);usingJoy=false}
+},{passive:false});
+window.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){boosting=true;initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}});
+window.addEventListener('mouseup',()=>boosting=false);
+window.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();boosting=true;initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}
+  if(e.code==='KeyM'){musicBtn.click()}
+  if(e.code==='KeyP'||e.code==='Escape'){togglePause()}
+});
+window.addEventListener('keyup',e=>{if(e.code==='Space')boosting=false});
+
+// ── JOYSTICK ──
+const joy=document.getElementById('joystick');
+const jKnob=document.getElementById('jKnob');
+let joyTouchId=null,joyCenter={x:0,y:0};
+const jR=55;
+function isJoyTouch(id){return id===joyTouchId}
+function joyStart(x,y){
+  const r=joy.getBoundingClientRect();joyCenter={x:r.left+55,y:r.top+55};
+  joyTouchId=null;usingJoy=true;joyMove(x,y);
+}
+function joyMove(x,y){
+  let dx=x-joyCenter.x,dy=y-joyCenter.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist>jR){dx=dx/dist*jR;dy=dy/dist*jR}
+  jKnob.style.left=(33+dx)+'px';jKnob.style.top=(33+dy)+'px';
+  joyDir={x:dx/jR,y:dy/jR};
+}
+function joyEnd(){jKnob.style.left='33px';jKnob.style.top='33px';joyDir={x:0,y:0};joyTouchId=null}
+joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.touches[0];joyTouchId=t.identifier;joyStart(t.clientX,t.clientY);initAudio()},{passive:false});
+document.addEventListener('touchmove',e=>{e.preventDefault();Array.from(e.touches).forEach(t=>{if(t.identifier===joyTouchId)joyMove(t.clientX,t.clientY)})},{passive:false});
+document.addEventListener('touchend',e=>{Array.from(e.changedTouches).forEach(t=>{if(t.identifier===joyTouchId)joyEnd()})},{passive:false});
+
+// ── MOBILE BOOST (hold to boost, exactly like Space) ──
+const bc=document.getElementById('boostCircle');
+bc.addEventListener('touchstart',e=>{
+  e.preventDefault();e.stopPropagation();
+  boosting=true;
+  bc.style.background='rgba(255,34,85,.35)';
+  bc.style.boxShadow='0 0 28px var(--r)';
+  initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+},{passive:false});
+bc.addEventListener('touchend',e=>{
+  e.preventDefault();
+  boosting=false;
+  bc.style.background='rgba(255,34,85,.1)';
+  bc.style.boxShadow='0 0 16px rgba(255,34,85,.44)';
+},{passive:false});
+bc.addEventListener('touchcancel',e=>{
+  boosting=false;
+  bc.style.background='rgba(255,34,85,.1)';
+  bc.style.boxShadow='0 0 16px rgba(255,34,85,.44)';
+},{passive:false});
+
+// Buttons
+document.getElementById('startBtn').addEventListener('click',startGame);
+document.getElementById('retryBtn').addEventListener('click',startGame);
+document.getElementById('menuBtn').addEventListener('click',goMenu);
+document.getElementById('winMenuBtn').addEventListener('click',goMenu);
+document.getElementById('pauseBtn').addEventListener('click',togglePause);
+document.getElementById('resumeBtn').addEventListener('click',togglePause);
+document.getElementById('pauseMenuBtn').addEventListener('click',goMenu);
+document.getElementById('nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')startGame()});
+
+mouse.x=innerWidth/2;mouse.y=innerHeight/2;updateDot(mouse.x,mouse.y);
+</script>
+</body>
+</html>
